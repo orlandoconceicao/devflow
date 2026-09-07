@@ -403,7 +403,7 @@ As colunas reais são `BACKLOG`, `TODO`, `IN_PROGRESS`, `REVIEW` e `DONE`. `Task
 - `frontend/src/components/Toast.tsx`: contexto para feedback temporário.
 - `frontend/src/components/ErrorBoundary.tsx`: isolamento de falhas de renderização.
 
-Componentes reutilizáveis reduzem repetição e centralizam acessibilidade e aparência. Um botão comum permite que `disabled`, `focus` e classes sigam o mesmo padrão.
+Componentes reutilizáveis reduzem repetição e centralizam acessibilidade e aparência. `Button` renderiza `<button class="button">`; links de ação podem reutilizar a mesma classe em `<a>`, `Link` ou `NavLink`. A classe remove `text-decoration` nos estados normal, hover, focus, active e visited, sem afetar links textuais fora dela. `:focus-visible` mantém um outline de três pixels, e variantes mais específicas podem trocar a cor do ring sem voltar a depender de sublinhado.
 
 ### Páginas por domínio
 
@@ -458,6 +458,8 @@ A preferência é persistida pelo `PATCH /api/auth/me/` e espelhada em `preferre
 `:root` define tokens como `--app-bg`, `--app-surface`, `--app-border` e `--app-text`. Variáveis CSS evitam repetir cores e permitem trocar uma família inteira no seletor `[data-theme='dark']`.
 
 Há níveis de superfície distintos: fundo da aplicação, superfície principal, superfície suave e bordas. A autenticação possui tokens próprios (`--auth-panel`, `--auth-card-surface`, `--auth-input`), criando a hierarquia fundo → painel → card → input.
+
+Seletores de controle devem permanecer restritos às classes do design system. Não use `a { text-decoration: none }`: isso removeria uma pista visual importante de links comuns. Para ações navegáveis com aparência de botão, use `className="button"`; a regra compartilhada já cobre claro/escuro e todos os pseudoestados de link.
 
 **Flexbox** organiza elementos em um eixo. Propriedades como `justify-content`, `align-items` e `gap` distribuem navegação, cabeçalhos, botões e linhas de formulário.
 
@@ -1121,7 +1123,7 @@ Há três camadas complementares:
 
 1. `backend/apps/*/tests.py`: Django TestCase, TransactionTestCase e DRF APITestCase para autenticação, RBAC, isolamento, models, APIs, billing, pagamentos e WebSocket.
 2. `frontend/src/**/*.test.ts(x)`: Vitest, jsdom e Testing Library para rotas, autenticação, hooks, cliente Axios, equipe, pagamentos, formatação e fluxos guiados.
-3. `tests/`: `unittest` da biblioteca padrão para contratos transversais, integração estática, segurança, smoke remoto e runner completo.
+3. `tests/`: `unittest` da biblioteca padrão para contratos transversais, integração estática, segurança, estilos compartilhados, smoke remoto e runner completo.
 
 ### Como as suítes se organizam
 
@@ -1130,6 +1132,8 @@ Os testes backend criam um banco efêmero e exercitam serializers, views, permis
 No frontend, jsdom fornece DOM sem abrir navegador. Testing Library busca elementos como uma pessoa faria, e `user-event` dispara interação. `vi.mock` substitui fronteiras externas: os testes de autenticação controlam respostas da API; os de pagamento não criam Pix; os de equipe simulam services. Um adapter Axios local permite observar headers e uma resposta 401 sem rede real. Regressões específicas verificam limpeza imediata do logout, persistência pt-BR/en, workspace selecionado, ausência de requests financeiras para abas inativas e fronteira de 10 MB do avatar.
 
 No backend, testes adicionais exercitam criação de projeto por admin secundário, header incorreto, isolamento entre tenants, blacklist do refresh, imagem com assinatura falsa, tamanho exato/acima de 10 MB e quantidade limitada de queries no dashboard financeiro. O teste de performance verifica queries, não tempo absoluto, para evitar instabilidade entre máquinas.
+
+`tests/frontend/test_button_styles.py` protege o contrato de `.button`: decoração ausente em todos os estados, outline de teclado presente e inexistência de uma regra global que retire sublinhado de todo `<a>`. O teste lê o CSS diretamente porque a suíte transversal já é responsável por contratos estáticos entre arquivos.
 
 `tests/fixtures.py` produz nomes temporários únicos com UUID para evitar colisões em ambientes controlados. O runner remoto permanece somente leitura em produção: `tests/config.py` exige HTTPS, bloqueia escrita e lê URLs/credenciais por variáveis sem imprimi-las. O smoke é opt-in localmente e cobre health, rotas diretas e preflight CORS.
 
@@ -1257,13 +1261,13 @@ Ajuste `BACKEND_PORT`/`FRONTEND_PORT` no ambiente e mantenha URLs/proxies consis
 
 ### Um botão dentro de `.actions` perde seu visual
 
-**Sintoma:** um link com classe `.button` aparece pequeno, transparente ou sem borda.
+**Sintoma:** um link com classe `.button` aparece pequeno, transparente, sem borda ou com sublinhado.
 
 **Causa:** regras genéricas posteriores para `.actions a` são mais recentes na cascata e podem sobrescrever estilos básicos.
 
 **Como investigar:** use a aba Computed do DevTools para descobrir qual seletor venceu e em qual linha.
 
-**Solução aplicada ao chat:** `.actions .team-chat-button` tem responsabilidade e especificidade próprias, mantendo foco, hover, active e dark mode sem alterar regras das ações compactas de tabela.
+**Solução aplicada:** `.button` centraliza `text-decoration: none` também em hover, focus, active e `a.button:visited`, além do ring em `:focus-visible`. `.actions .team-chat-button` mantém responsabilidade e especificidade próprias para dimensões, cores e dark mode, sem alterar regras das ações compactas de tabela ou links textuais comuns.
 
 ## Exercícios seguros
 

@@ -35,6 +35,8 @@ O frontend preserva a organização selecionada, separa o cache do TanStack Quer
 
 Ao sair, o frontend remove access token, refresh token, contexto da organização e usuário global antes de aguardar a rede. O backend coloca o refresh token na blacklist; a aplicação substitui a entrada atual do histórico pela tela de login. Avatares JPG/JPEG, PNG e WebP passam por validação de MIME, assinatura do arquivo e limite máximo inclusivo de 10 MB no backend e no frontend.
 
+Controles com aparência de botão compartilham a classe `.button`, inclusive quando renderizados como `<a>`, `Link` ou `NavLink`. Essa classe remove sublinhado nos estados normal, hover, focus, active e visited, mas preserva um outline visível para navegação por teclado. Links textuais comuns permanecem fora dessa regra.
+
 ## Estrutura
 
 ```text
@@ -132,7 +134,7 @@ npm run test:coverage
 npm run build
 ```
 
-A suíte cobre regressões de autenticação/logout, seleção e isolamento de organizações, criação de projetos por Owner/Admin, financeiro e limite de queries, criação de cobranças, idioma e upload de avatar no limite de 10 MB. O dashboard financeiro agrega custo e duração no banco, e a página carrega apenas o endpoint da aba ativa para evitar trabalho desnecessário. A integração contínua também verifica migrations, cobertura mínima do backend, auditoria de dependências e build das imagens Docker. Consulte [tests/README.md](tests/README.md) para comandos específicos e critérios de novos testes.
+A suíte cobre regressões de autenticação/logout, seleção e isolamento de organizações, criação de projetos por Owner/Admin, financeiro e limite de queries, criação de cobranças, idioma, upload de avatar no limite de 10 MB e contrato visual dos links estilizados como botão. O dashboard financeiro agrega custo e duração no banco, e a página carrega apenas o endpoint da aba ativa para evitar trabalho desnecessário. A integração contínua também verifica migrations, cobertura mínima do backend, auditoria de dependências e build das imagens Docker. Consulte [tests/README.md](tests/README.md) para comandos específicos e critérios de novos testes.
 
 ## Deploy na Vercel
 

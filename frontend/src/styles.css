@@ -35,12 +35,23 @@ button {
   border-radius: 10px;
   background: #6366f1;
   color: #fff;
+  text-decoration: none;
   padding: 12px 18px;
   font-weight: 600;
   display: inline-flex;
   gap: 8px;
   align-items: center;
   justify-content: center;
+}
+.button:hover,
+.button:focus,
+.button:active,
+a.button:visited {
+  text-decoration: none;
+}
+.button:focus-visible {
+  outline: 3px solid rgb(99 102 241 / 24%);
+  outline-offset: 2px;
 }
 .button:disabled {
   opacity: 0.55;
