@@ -1864,11 +1864,13 @@ td {
   height: 5px;
   margin: 7px 0 0;
 }
-.tabs {
-  display: flex;
-  flex-wrap: nowrap;
+.project-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
   align-items: center;
-  gap: 5px;
+  justify-content: start;
+  gap: 8px;
   margin: 24px 0 20px;
   overflow-x: auto;
   padding: 5px;
@@ -1877,8 +1879,8 @@ td {
   background: #f7f8fa;
   scrollbar-width: thin;
 }
-.tabs button {
-  flex: 0 0 auto;
+.project-tabs button {
+  width: max-content;
   border: 0;
   background: transparent;
   border-radius: 8px;
@@ -1889,9 +1891,8 @@ td {
   font-weight: 600;
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
-.project-tabs {
-  width: 100%;
-  min-width: 0;
+.project-tabs button:not(.active) {
+  background: #ffffff8c;
 }
 .tabs button:hover {
   background: #fff;
