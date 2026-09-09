@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import axios from 'axios';
 import { api, clearAuthStorage } from '../../services/api';
 import type { User } from '../../types';
 
@@ -29,6 +30,7 @@ interface AuthValue {
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  updateUser: (user: User) => void;
 }
 interface RegisterData {
   first_name: string;
@@ -44,15 +46,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     try {
       setUser(await fetchCurrentUser());
-    } catch {
-      clearAuthStorage();
-      setUser(null);
+    } catch (error) {
+      if (
+        axios.isAxiosError(error) &&
+        (error.response?.status === 401 || error.response?.status === 403)
+      ) {
+        clearAuthStorage();
+        setUser(null);
+      }
+      throw error;
     } finally {
       setLoading(false);
     }
   }, []);
   useEffect(() => {
-    if (localStorage.getItem('access') || localStorage.getItem('refresh')) void refreshUser();
+    if (localStorage.getItem('access') || localStorage.getItem('refresh'))
+      void refreshUser().catch(() => undefined);
     else setLoading(false);
   }, [refreshUser]);
   const login = async (email: string, password: string) => {
@@ -85,7 +94,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
   const value = useMemo(
-    () => ({ user, isAuthenticated: !!user, isLoading, login, register, logout, refreshUser }),
+    () => ({
+      user,
+      isAuthenticated: !!user,
+      isLoading,
+      login,
+      register,
+      logout,
+      refreshUser,
+      updateUser: setUser,
+    }),
     [user, isLoading, refreshUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from '../i18n';
 export function Button({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button className={`button ${className}`} {...props} />;
@@ -34,8 +40,10 @@ export function EmptyState({
   );
 }
 export function Avatar({ name, url }: { name: string; url?: string | null }) {
-  return url ? (
-    <img className="avatar" src={url} alt={name} />
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
+  return url && !failed ? (
+    <img className="avatar" src={url} alt={name} onError={() => setFailed(true)} />
   ) : (
     <div className="avatar avatar-fallback">{name.slice(0, 2).toUpperCase()}</div>
   );

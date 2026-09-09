@@ -12,7 +12,7 @@ API REST do DevFlow, responsável por autenticação, isolamento multi-tenant, r
 - Django REST Framework e SimpleJWT;
 - PostgreSQL, psycopg e `dj-database-url`;
 - Channels, Daphne, Redis opcional e Celery;
-- Pillow e Requests;
+- Pillow, Requests, django-storages e boto3;
 - Ruff, Coverage e `pip-audit`.
 
 ## Domínios e funcionalidades
@@ -104,6 +104,26 @@ DB_PASSWORD=
 DB_HOST=localhost
 DB_PORT=5432
 ```
+
+### Fotos de perfil e storage
+
+Desenvolvimento usa `FileSystemStorage` e grava em `backend/media`, que está ignorado pelo Git. Produção usa obrigatoriamente um bucket persistente S3 ou compatível:
+
+```env
+MEDIA_STORAGE_BACKEND=s3
+AWS_STORAGE_BUCKET_NAME=devflow-media
+AWS_S3_ACCESS_KEY_ID=
+AWS_S3_SECRET_ACCESS_KEY=
+AWS_S3_REGION_NAME=us-east-1
+AWS_S3_ENDPOINT_URL=
+AWS_S3_CUSTOM_DOMAIN=
+AWS_S3_ADDRESSING_STYLE=auto
+AWS_QUERYSTRING_AUTH=False
+```
+
+`AWS_S3_ENDPOINT_URL` permite provedores compatíveis com S3; para AWS ele pode ficar vazio. Se `AWS_QUERYSTRING_AUTH=False`, configure leitura pública no bucket ou por CDN. Para objetos privados, use `True`. A aplicação não usa `/media` local na Vercel.
+
+`GET /api/auth/me/` devolve `avatar: null` quando não há uma foto ou quando uma referência legada não consegue gerar URL. `PATCH /api/auth/me/` aceita JSON para campos textuais e `multipart/form-data` para `avatar` junto com os demais campos. O arquivo deve ser JPEG, PNG ou WebP decodificável e ter no máximo 10 MB. Validações retornam `400`; indisponibilidade do storage retorna `503` com o código `avatar_storage_unavailable`, sem invalidar o JWT.
 
 ### Redis e Celery
 
@@ -197,9 +217,17 @@ CORS_ALLOWED_ORIGINS=https://devflow-frontend-delta.vercel.app
 CSRF_TRUSTED_ORIGINS=https://devflow-frontend-delta.vercel.app,https://devflow-backend-swart.vercel.app
 REDIS_URL=
 CELERY_TASK_ALWAYS_EAGER=True
+MEDIA_STORAGE_BACKEND=s3
+AWS_STORAGE_BUCKET_NAME=
+AWS_S3_ACCESS_KEY_ID=
+AWS_S3_SECRET_ACCESS_KEY=
+AWS_S3_REGION_NAME=
+AWS_S3_ENDPOINT_URL=
+AWS_S3_CUSTOM_DOMAIN=
+AWS_QUERYSTRING_AUTH=False
 ```
 
-Também são obrigatórios uma `SECRET_KEY` forte, conexão PostgreSQL e as credenciais das integrações utilizadas. Para convites e recuperação de senha, configure todas as variáveis SMTP, principalmente `EMAIL_HOST_PASSWORD` com a senha de app do Google.
+Também são obrigatórios uma `SECRET_KEY` forte, conexão PostgreSQL e as credenciais das integrações utilizadas. As configurações de produção falham cedo se o bucket ou suas credenciais não estiverem definidos, evitando que uploads sejam enviados por engano ao filesystem efêmero da Function. Para convites e recuperação de senha, configure todas as variáveis SMTP, principalmente `EMAIL_HOST_PASSWORD` com a senha de app do Google.
 
 A Vercel não executa o worker/beat persistente definido no Docker Compose. Por isso, o ambiente atual deixa `REDIS_URL` vazio e usa `CELERY_TASK_ALWAYS_EAGER=True`. Após alterar qualquer variável, faça um redeploy do backend.
 

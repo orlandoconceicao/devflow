@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { Avatar, Button, EmptyState, Input, LoadingState } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../features/auth/AuthContext';
-import { api } from '../services/api';
-import type { Subscription, SubscriptionPayment } from '../types';
+import { api, getApiErrorDetails } from '../services/api';
+import type { Subscription, SubscriptionPayment, User } from '../types';
 const schema = z.object({
   first_name: z.string().min(2),
   last_name: z.string().min(2),
@@ -24,10 +24,11 @@ export function avatarValidationError(file: File) {
   return '';
 }
 export function ProfilePage() {
-  const { user, refreshUser } = useAuth();
+  const { user, updateUser } = useAuth();
   const [avatar, setAvatar] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const {
@@ -89,19 +90,28 @@ export function ProfilePage() {
         )}
         <form
           onSubmit={handleSubmit(async (v) => {
+            setSubmitError('');
             const body = new FormData();
             body.append('first_name', v.first_name);
             body.append('last_name', v.last_name);
             body.append('email', v.email);
             body.append('bio', v.bio);
             if (avatar) body.append('avatar', avatar);
-            await api.patch('/auth/me/', body);
-            await refreshUser();
-            toast(
-              v.email !== user?.email
-                ? 'Perfil atualizado. A alteração de email pode exigir aprovação do Primário.'
-                : 'Perfil atualizado com sucesso.',
-            );
+            try {
+              const { data } = await api.patch<User>('/auth/me/', body);
+              updateUser(data);
+              cancelAvatar();
+              toast(
+                v.email !== user?.email
+                  ? 'Perfil atualizado. A alteração de email pode exigir aprovação do Primário.'
+                  : 'Perfil atualizado com sucesso.',
+              );
+            } catch (error) {
+              setSubmitError(
+                getApiErrorDetails(error, 'Não foi possível salvar o perfil. Tente novamente.')
+                  .message,
+              );
+            }
           })}
         >
           <div className="form-row">
@@ -147,6 +157,7 @@ export function ProfilePage() {
               ref={fileInput}
               className="visually-hidden"
               type="file"
+              aria-label="Foto de perfil"
               accept="image/png,image/jpeg,image/webp"
               onChange={(event) => selectAvatar(event.target.files?.[0])}
             />
@@ -156,7 +167,14 @@ export function ProfilePage() {
               {avatarError}
             </div>
           )}
-          <Button disabled={isSubmitting}>Salvar alterações</Button>
+          {submitError && (
+            <div className="form-error" role="alert">
+              {submitError}
+            </div>
+          )}
+          <Button disabled={isSubmitting} aria-busy={isSubmitting}>
+            {isSubmitting ? 'Salvando…' : 'Salvar alterações'}
+          </Button>
         </form>
       </section>
     </>

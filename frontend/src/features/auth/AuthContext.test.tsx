@@ -18,6 +18,12 @@ vi.mock('../../services/api', () => ({
   clearAuthStorage: apiMocks.clearAuthStorage,
 }));
 
+vi.mock('axios', () => ({
+  default: {
+    isAxiosError: (error: { isAxiosError?: boolean }) => error?.isAxiosError === true,
+  },
+}));
+
 import { AuthProvider, useAuth } from './AuthContext';
 
 const user: User = {
@@ -85,7 +91,7 @@ describe('AuthProvider', () => {
   it('restores a saved session and clears invalid credentials', async () => {
     localStorage.setItem('refresh', 'expired');
     localStorage.setItem('organization_id', '12');
-    apiMocks.get.mockRejectedValueOnce(new Error('unauthorized'));
+    apiMocks.get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } });
 
     render(
       <AuthProvider>
@@ -97,6 +103,23 @@ describe('AuthProvider', () => {
     expect(apiMocks.get).toHaveBeenCalledWith('/auth/me/');
     expect(apiMocks.clearAuthStorage).toHaveBeenCalled();
     expect(localStorage.getItem('organization_id')).toBeNull();
+  });
+
+  it('keeps tokens when loading the profile fails with a server error', async () => {
+    localStorage.setItem('access', 'still-valid');
+    localStorage.setItem('refresh', 'still-valid-refresh');
+    apiMocks.get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 500 } });
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('anonymous')).toBeInTheDocument();
+    expect(apiMocks.clearAuthStorage).not.toHaveBeenCalled();
+    expect(localStorage.getItem('access')).toBe('still-valid');
+    expect(localStorage.getItem('refresh')).toBe('still-valid-refresh');
   });
 
   it('clears the local session even when remote logout fails', async () => {

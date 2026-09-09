@@ -1,16 +1,33 @@
+import logging
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User
 
+logger = logging.getLogger(__name__)
+
+
+class SafeAvatarField(serializers.FileField):
+    """Do not let a legacy/broken file URL break the complete user payload."""
+
+    def to_representation(self, value):
+        if not value or not getattr(value, "name", ""):
+            return None
+        try:
+            return super().to_representation(value)
+        except Exception:
+            logger.warning("Não foi possível resolver a URL do avatar.", exc_info=True)
+            return None
+
 
 class UserSerializer(serializers.ModelSerializer):
-    avatar = serializers.FileField(required=False, allow_null=True)
+    avatar = SafeAvatarField(required=False, allow_null=True)
     pending_workspace_approval = serializers.SerializerMethodField()
 
     class Meta:
@@ -30,7 +47,6 @@ class UserSerializer(serializers.ModelSerializer):
             "date_joined",
             "created_at",
             "updated_at",
-            "pending_workspace_approval",
         )
         read_only_fields = (
             "id",
@@ -38,6 +54,7 @@ class UserSerializer(serializers.ModelSerializer):
             "date_joined",
             "created_at",
             "updated_at",
+            "pending_workspace_approval",
         )
 
     def get_pending_workspace_approval(self, obj):
@@ -45,7 +62,11 @@ class UserSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        if User.objects.exclude(pk=getattr(self.instance, "pk", None)).filter(email=value).exists():
+        if (
+            User.objects.exclude(pk=getattr(self.instance, "pk", None))
+            .filter(email=value)
+            .exists()
+        ):
             raise serializers.ValidationError("Já existe uma conta com este email.")
         return value
 
@@ -53,19 +74,37 @@ class UserSerializer(serializers.ModelSerializer):
         if value and value.size > 10 * 1024 * 1024:
             raise serializers.ValidationError("A imagem deve ter no máximo 10 MB.")
         if value and getattr(value, "content_type", "") not in {
-            "image/jpeg", "image/png", "image/webp"
+            "image/jpeg",
+            "image/png",
+            "image/webp",
         }:
             raise serializers.ValidationError("Use uma imagem JPG, PNG ou WEBP.")
         if value:
-            header = value.read(12)
-            value.seek(0)
-            valid = (
-                header.startswith(b"\x89PNG\r\n\x1a\n")
-                or header.startswith(b"\xff\xd8\xff")
-                or (header.startswith(b"RIFF") and header[8:12] == b"WEBP")
-            )
-            if not valid:
+            try:
+                image = Image.open(value)
+                detected_format = image.format
+                image.verify()
+                expected_format = {
+                    "image/jpeg": "JPEG",
+                    "image/png": "PNG",
+                    "image/webp": "WEBP",
+                }[value.content_type]
+                if detected_format != expected_format:
+                    raise serializers.ValidationError(
+                        "O formato informado não corresponde ao conteúdo da imagem."
+                    )
+            except serializers.ValidationError:
+                raise
+            except (
+                UnidentifiedImageError,
+                Image.DecompressionBombError,
+                OSError,
+                ValueError,
+                SyntaxError,
+            ):
                 raise serializers.ValidationError("O conteúdo da imagem é inválido.")
+            finally:
+                value.seek(0)
         return value
 
     def validate_language(self, value):

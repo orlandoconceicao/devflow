@@ -33,13 +33,13 @@ Principais funcionalidades:
 |---|---|
 | Frontend | React 19, TypeScript, Vite, React Router, TanStack Query, Axios, React Hook Form, Zod |
 | Backend | Python, Django 5.2, Django REST Framework, SimpleJWT, Channels, Celery |
-| Dados e infraestrutura | PostgreSQL, Redis opcional, Docker Compose, Nginx |
+| Dados e infraestrutura | PostgreSQL, Redis opcional, storage S3 compatível, Docker Compose, Nginx |
 | Integrações | Gmail/SMTP, Mercado Pago e suporte opcional à WhatsApp Cloud API |
 | Qualidade | Vitest, Testing Library, Django TestCase, Ruff, ESLint, Prettier, Coverage, GitHub Actions |
 
 O frontend preserva a organização selecionada, separa o cache do TanStack Query por `organization_id` e envia `X-Organization-ID` nas operações vinculadas ao workspace. O backend valida a membership ativa e aplica o isolamento da organização em cada consulta; o header seleciona o contexto, mas não concede autorização. `OWNER` e `ADMIN` podem criar projetos, enquanto `MEMBER` mantém acesso operacional sem receber permissão administrativa implicitamente.
 
-Ao sair, o frontend remove access token, refresh token, contexto da organização e usuário global antes de aguardar a rede. O backend coloca o refresh token na blacklist; a aplicação substitui a entrada atual do histórico pela tela de login. Avatares JPG/JPEG, PNG e WebP passam por validação de MIME, assinatura do arquivo e limite máximo inclusivo de 10 MB no backend e no frontend.
+Ao sair, o frontend remove access token, refresh token, contexto da organização e usuário global antes de aguardar a rede. O backend coloca o refresh token na blacklist; a aplicação substitui a entrada atual do histórico pela tela de login. Avatares JPG/JPEG, PNG e WebP passam por validação de MIME, conteúdo decodificável e limite máximo inclusivo de 10 MB no backend e no frontend. O formulário usa `multipart/form-data` com o campo `avatar`, mantém a prévia durante o envio, bloqueia envios repetidos e atualiza o usuário diretamente com a resposta do `PATCH /api/auth/me/`. Uma falha de upload exibe erro sem apagar JWTs válidos; usuários sem foto ou com uma referência antiga quebrada continuam recebendo o restante do perfil.
 
 Controles com aparência de botão compartilham a classe `.button`, inclusive quando renderizados como `<a>`, `Link` ou `NavLink`. Essa classe remove sublinhado nos estados normal, hover, focus, active e visited, mas preserva um outline visível para navegação por teclado. Links textuais comuns permanecem fora dessa regra.
 
@@ -117,6 +117,7 @@ Grupos principais:
 - Django: `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DJANGO_SETTINGS_MODULE`;
 - origens: `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`;
 - banco: `DATABASE_URL` ou `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`;
+- mídia: `MEDIA_STORAGE_BACKEND` e as variáveis `AWS_*` de um bucket S3 compatível;
 - filas: `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `CELERY_TASK_ALWAYS_EAGER`;
 - email: `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`;
 - pagamentos: `MERCADO_PAGO_ENVIRONMENT`, `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET`, `MERCADO_PAGO_BASE_URL`;
@@ -150,6 +151,8 @@ Produção atual:
 - Backend: <https://devflow-backend-swart.vercel.app>
 
 Configure dois projetos na Vercel, apontando seus diretórios raiz para `frontend` e `backend`. No frontend, defina `VITE_API_URL=https://devflow-backend-swart.vercel.app/api`. No backend, use as URLs públicas exatas em `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` e `ALLOWED_HOSTS`.
+
+O filesystem das Functions não deve guardar mídia persistente. Em produção, `config.settings_production` exige `MEDIA_STORAGE_BACKEND=s3`, `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ACCESS_KEY_ID` e `AWS_S3_SECRET_ACCESS_KEY`; informe também região e, para provedores S3 compatíveis, `AWS_S3_ENDPOINT_URL`. Use `AWS_S3_CUSTOM_DOMAIN` quando houver CDN/domínio público. `AWS_QUERYSTRING_AUTH=False` pressupõe leitura pública dos objetos; altere para `True` se o bucket for privado. O backend usa nomes aleatórios, não sobrescreve arquivos e retorna `503` amigável quando o storage está indisponível, sem transformar a falha em logout.
 
 Como a Vercel não mantém um worker Celery tradicional, a configuração atual usa `REDIS_URL` vazio e `CELERY_TASK_ALWAYS_EAGER=True`. Defina as credenciais SMTP, incluindo a senha de app em `EMAIL_HOST_PASSWORD`, no ambiente **Production** do projeto backend e faça um novo deploy após alterá-las.
 

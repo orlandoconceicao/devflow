@@ -1,10 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import APIException
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
@@ -46,9 +48,27 @@ class LogoutView(APIView):
 
 class MeView(generics.RetrieveUpdateAPIView):
     serializer_class = UserSerializer
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
 
     def get_object(self):
         return self.request.user
+
+    def perform_update(self, serializer):
+        try:
+            serializer.save()
+        except Exception as exc:
+            is_storage_error = isinstance(exc, (OSError, ImproperlyConfigured)) or (
+                exc.__class__.__module__.startswith(("boto3", "botocore", "s3transfer"))
+            )
+            if not is_storage_error:
+                raise
+            raise ProfileStorageUnavailable() from exc
+
+
+class ProfileStorageUnavailable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "Não foi possível armazenar a imagem. Tente novamente mais tarde."
+    default_code = "avatar_storage_unavailable"
 
 
 class PasswordResetView(APIView):

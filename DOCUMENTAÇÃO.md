@@ -262,7 +262,7 @@ const [user, setUser] = useState<User | null>(null);
 - `User | null`: união TypeScript; existe um usuário ou não existe.
 - `null`: valor inicial.
 
-O `useEffect` inicial procura `access` ou `refresh` no `localStorage`. `localStorage` é armazenamento persistente do navegador: os valores sobrevivem ao recarregamento da página. Se houver token, `refreshUser` chama `GET /auth/me/`; se não houver, encerra o carregamento.
+O `useEffect` inicial procura `access` ou `refresh` no `localStorage`. `localStorage` é armazenamento persistente do navegador: os valores sobrevivem ao recarregamento da página. Se houver token, `refreshUser` chama `GET /auth/me/`; se não houver, encerra o carregamento. Somente uma resposta de autenticação `401`/`403` remove as credenciais nessa restauração; erros de rede ou `5xx` preservam os JWTs para não transformar uma indisponibilidade temporária em logout.
 
 `useEffect(() => {}, [])` executa após a montagem. Um efeito com `[value]` repete quando `value` muda. Neste caso a dependência é `refreshUser`, estabilizada por `useCallback`. Em efeitos assíncronos de outros componentes, uma função de cleanup marca a execução como inativa para evitar atualização depois da desmontagem.
 
@@ -421,7 +421,7 @@ Componentes reutilizáveis reduzem repetição e centralizam acessibilidade e ap
 | `pages/PublicPayment.tsx` | cobrança pública somente leitura      |
 | `pages/Settings.tsx`      | perfil, billing e notificações        |
 
-Em Perfil, o `input type="file"` permanece oculto e é acionado por um botão acessível. A seleção valida tamanho/MIME antes de criar uma URL temporária com `URL.createObjectURL`; o avatar mostra preview imediatamente, permite escolher outro arquivo ou cancelar e libera a URL com `URL.revokeObjectURL`. O upload só ocorre no submit do formulário, preservando a foto anterior enquanto a alteração não for confirmada.
+Em Perfil, o `input type="file"` permanece oculto e é acionado por um botão acessível. A seleção valida tamanho/MIME antes de criar uma URL temporária com `URL.createObjectURL`; o avatar mostra preview imediatamente, permite escolher outro arquivo ou cancelar e libera a URL com `URL.revokeObjectURL`. O upload só ocorre no submit do formulário, preservando a foto anterior enquanto a alteração não for confirmada. O Axios recebe um `FormData` com o campo `avatar` e define sozinho o `Content-Type` com o boundary correto. Durante o request o botão mostra “Salvando…”, fica desabilitado e evita cliques duplicados. Erros são capturados e apresentados sem desmontar a página ou apagar tokens; no sucesso, a resposta do `PATCH` atualiza imediatamente o contexto e evita um segundo `GET /auth/me/` desnecessário. URLs vazias, nulas ou que falhem no carregamento usam o fallback de iniciais.
 
 ### Perguntas para revisar
 
@@ -713,7 +713,7 @@ Para `PATCH /api/tasks/42/move/`, `backend/config/urls.py` inclui `backend/apps/
 
 ## Banco de dados e models
 
-PostgreSQL é configurado por `DATABASE_URL` ou variáveis `DB_*`. Em testes locais, a suíte usa SQLite efêmero; isso não muda o banco de produção.
+PostgreSQL é configurado por `DATABASE_URL` ou variáveis `DB_*`. Em testes locais, a suíte usa SQLite efêmero; isso não muda o banco de produção. Arquivos de mídia usam `FileSystemStorage` apenas no desenvolvimento. Em produção, `config.settings_production` exige um storage S3 compatível via `django-storages`: bucket, access key e secret são obrigatórios; região, endpoint customizado, domínio/CDN, estilo de endereçamento e URLs assinadas são configuráveis pelas variáveis `AWS_*`. Essa separação impede que avatares dependam do filesystem efêmero da Vercel. Os nomes recebem UUID para evitar colisão e `file_overwrite=False` impede sobrescrita.
 
 ### Mapa de relações
 
@@ -1087,7 +1087,7 @@ docker compose exec backend python manage.py showmigrations
 docker compose down
 ```
 
-`config` resolve YAML e variáveis sem subir serviços. `up` inicia banco, Redis, API, worker, beat e frontend; acrescente `-d` para segundo plano. `down` remove containers/rede, mas preserva volumes porque não usa `-v`. Para produção, passe explicitamente `-f docker-compose.prod.yml` e use o processo operacional aprovado para secrets, backup, migração e rollback.
+`config` resolve YAML e variáveis sem subir serviços. `up` inicia banco, Redis, API, worker, beat e frontend; acrescente `-d` para segundo plano. `down` remove containers/rede, mas preserva volumes porque não usa `-v`. Para produção, passe explicitamente `-f docker-compose.prod.yml` e use o processo operacional aprovado para secrets, backup, migração e rollback. Na Vercel, configure ainda `MEDIA_STORAGE_BACKEND=s3`, `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ACCESS_KEY_ID` e `AWS_S3_SECRET_ACCESS_KEY`. `AWS_S3_ENDPOINT_URL` atende provedores compatíveis; `AWS_QUERYSTRING_AUTH=False` requer objetos públicos ou CDN, enquanto `True` gera URLs assinadas para bucket privado.
 
 ### Git para um ciclo seguro
 
@@ -1131,7 +1131,7 @@ Os testes backend criam um banco efêmero e exercitam serializers, views, permis
 
 No frontend, jsdom fornece DOM sem abrir navegador. Testing Library busca elementos como uma pessoa faria, e `user-event` dispara interação. `vi.mock` substitui fronteiras externas: os testes de autenticação controlam respostas da API; os de pagamento não criam Pix; os de equipe simulam services. Um adapter Axios local permite observar headers e uma resposta 401 sem rede real. Regressões específicas verificam limpeza imediata do logout, persistência pt-BR/en, workspace selecionado, ausência de requests financeiras para abas inativas e fronteira de 10 MB do avatar.
 
-No backend, testes adicionais exercitam criação de projeto por admin secundário, header incorreto, isolamento entre tenants, blacklist do refresh, imagem com assinatura falsa, tamanho exato/acima de 10 MB e quantidade limitada de queries no dashboard financeiro. O teste de performance verifica queries, não tempo absoluto, para evitar instabilidade entre máquinas.
+No backend, testes adicionais exercitam criação de projeto por admin secundário, header incorreto, isolamento entre tenants, blacklist do refresh, usuário com e sem foto, alterações de nome e/ou avatar, multipart sem arquivo, imagem com conteúdo inválido, tamanho exato/acima de 10 MB, leitura de `/api/auth/me/` após upload, falha do storage com resposta `503` e reutilização do mesmo JWT depois dessa falha. O teste de performance verifica queries, não tempo absoluto, para evitar instabilidade entre máquinas.
 
 `tests/frontend/test_button_styles.py` protege o contrato de `.button`: decoração ausente em todos os estados, outline de teclado presente e inexistência de uma regra global que retire sublinhado de todo `<a>`. O teste lê o CSS diretamente porque a suíte transversal já é responsável por contratos estáticos entre arquivos.
 
