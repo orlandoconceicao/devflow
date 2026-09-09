@@ -1866,6 +1866,8 @@ td {
 }
 .tabs {
   display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 5px;
   margin: 24px 0 20px;
   overflow-x: auto;
@@ -1876,6 +1878,7 @@ td {
   scrollbar-width: thin;
 }
 .tabs button {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
   border-radius: 8px;
@@ -1885,6 +1888,10 @@ td {
   font-size: 13px;
   font-weight: 600;
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.project-tabs {
+  width: 100%;
+  min-width: 0;
 }
 .tabs button:hover {
   background: #fff;
