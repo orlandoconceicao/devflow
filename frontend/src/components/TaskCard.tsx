@@ -1,4 +1,5 @@
-import { CalendarDays, MessageSquare, Paperclip } from 'lucide-react';
+import { CalendarDays, MessageSquare, Paperclip, UserRound } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import type { Task } from '../types';
 import { formatDate } from '../utils/format';
 export function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
@@ -9,16 +10,23 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
       onDragStart={(e) => e.dataTransfer.setData('task-id', String(task.id))}
       onClick={onOpen}
     >
-      <div>
-        {task.labels.map((l) => (
-          <i key={l.id} style={{ background: l.color }} title={l.name} />
-        ))}
-      </div>
+      {task.labels.length > 0 && (
+        <div className="task-label-list">
+          {task.labels.slice(0, 2).map((l) => (
+            <span key={l.id} style={{ '--label-color': l.color } as CSSProperties}>
+              {l.name}
+            </span>
+          ))}
+          {task.labels.length > 2 && <span>+{task.labels.length - 2}</span>}
+        </div>
+      )}
       <h3>{task.title}</h3>
-      <span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
-      {task.is_overdue && <b className="overdue">Atrasada</b>}
+      <div className="task-card-meta">
+        <span className={`priority priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
+        {task.is_overdue && <b className="overdue">Atrasada</b>}
+      </div>
       <footer>
-        <span>
+        <span className="task-card-counts">
           {task.due_date && (
             <>
               <CalendarDays size={14} />
@@ -32,6 +40,12 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
           <Paperclip size={14} />
           {task.attachments_count}
         </span>
+        {task.assignees.length > 0 && (
+          <span className="task-assignees" title={task.assignees.map((a) => a.user.email).join(', ')}>
+            <UserRound size={13} />
+            {task.assignees.length > 1 ? task.assignees.length : task.assignees[0].user.first_name?.[0] || 'U'}
+          </span>
+        )}
       </footer>
     </article>
   );

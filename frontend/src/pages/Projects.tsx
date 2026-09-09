@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus, Search, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Plus, Search, UserRound, UserPlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
@@ -288,29 +288,56 @@ export function ProjectDetail() {
   if (project.isLoading) return <LoadingState />;
   if (!project.data) return <ErrorState message="Projeto não encontrado." />;
   const p = project.data;
+  const projectTabs = [
+    ['overview', 'Visão geral'],
+    ['team', 'Equipe'],
+    ['activity', 'Atividade'],
+    ['tasks', 'Tarefas'],
+    ['kanban', 'Kanban'],
+    ['files', 'Arquivos'],
+    ['finance', 'Financeiro'],
+  ];
   return (
     <>
       <div className="project-detail-head">
-        <div>
-          <Link to="/projects">← Projetos</Link>
-          <h1>{p.name}</h1>
-          <p>{p.client_detail.name}</p>
+        <div className="project-title-group">
+          <Link className="project-back" to="/projects">
+            <ArrowLeft size={15} /> Projetos
+          </Link>
+          <div className="project-title-row">
+            <h1>{p.name}</h1>
+            <span className={`status status-${p.status.toLowerCase()}`}>{statusLabel[p.status]}</span>
+          </div>
+          <p className="project-client">{p.client_detail.name}</p>
         </div>
-        <div>
-          <span className={`status status-${p.status.toLowerCase()}`}>{statusLabel[p.status]}</span>
+        <div className="project-summary" aria-label="Resumo do projeto">
+          <div>
+            <span>Progresso</span>
+            <strong>{p.progress}%</strong>
+            <div className="progress" aria-label={`${p.progress}% concluído`}>
+              <i style={{ width: `${p.progress}%` }} />
+            </div>
+          </div>
+          <div>
+            <CalendarDays size={16} />
+            <span>Prazo</span>
+            <strong>{p.due_date ? formatDate(p.due_date) : 'Não definido'}</strong>
+          </div>
+          <div>
+            <UserRound size={16} />
+            <span>Responsável</span>
+            <strong>{p.created_by_detail.first_name || p.created_by_detail.email}</strong>
+          </div>
         </div>
       </div>
-      <nav className="tabs">
-        {[
-          ['overview', 'Visão geral'],
-          ['team', 'Equipe'],
-          ['activity', 'Atividade'],
-          ['tasks', 'Tarefas'],
-          ['kanban', 'Kanban'],
-          ['files', 'Arquivos'],
-          ['finance', 'Financeiro'],
-        ].map(([v, l]) => (
-          <button className={tab === v ? 'active' : ''} onClick={() => setTab(v)} key={v}>
+      <nav className="tabs project-tabs" aria-label="Seções do projeto">
+        {projectTabs.map(([v, l]) => (
+          <button
+            className={tab === v ? 'active' : ''}
+            aria-current={tab === v ? 'page' : undefined}
+            onClick={() => setTab(v)}
+            key={v}
+          >
             {l}
           </button>
         ))}

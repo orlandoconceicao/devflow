@@ -17,7 +17,7 @@ import {
   useUploadAttachment,
 } from '../features/tasks/hooks';
 import type { ProjectMember, TaskStatus } from '../types';
-import { Button, EmptyState, Input, LoadingState, Select } from './ui';
+import { Button, Input, LoadingState, Select } from './ui';
 import { TaskCard } from './TaskCard';
 import { formatDate } from '../utils/format';
 import { taskService } from '../services/tasks';
@@ -70,26 +70,43 @@ export function Kanban({ project, members }: { project: number; members: Project
                 moveTo(Number(e.dataTransfer.getData('task-id')), status, items.length)
               }
             >
-              <header>
-                <b>{label}</b>
-                <span>{items.length}</span>
-              </header>
-              {items.map((task, index) => (
-                <div
-                  key={task.id}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.stopPropagation();
-                    moveTo(Number(e.dataTransfer.getData('task-id')), status, index);
-                  }}
-                >
-                  <TaskCard task={task} onOpen={() => setSelected(task.id)} />
+              <header className={`kanban-column-head status-${status.toLowerCase()}`}>
+                <div>
+                  <b>{label}</b>
+                  <span aria-label={`${items.length} tarefas`}>{items.length}</span>
                 </div>
-              ))}
-              {!items.length && (
-                <EmptyState title="Nenhuma tarefa" description="Esta coluna está vazia." />
-              )}
-              <button className="add-task" onClick={() => setCreateStatus(status)}>
+                <button
+                  type="button"
+                  className="kanban-add"
+                  aria-label={`Criar tarefa em ${label}`}
+                  onClick={() => setCreateStatus(status)}
+                >
+                  <Plus size={16} />
+                </button>
+              </header>
+              <div className="kanban-cards">
+                {items.map((task, index) => (
+                  <div
+                    key={task.id}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.stopPropagation();
+                      moveTo(Number(e.dataTransfer.getData('task-id')), status, index);
+                    }}
+                  >
+                    <TaskCard task={task} onOpen={() => setSelected(task.id)} />
+                  </div>
+                ))}
+                {!items.length && (
+                  <div className="kanban-empty">
+                    <span>Nenhuma tarefa</span>
+                    <button type="button" onClick={() => setCreateStatus(status)}>
+                      <Plus size={14} /> Criar tarefa
+                    </button>
+                  </div>
+                )}
+              </div>
+              <button type="button" className="add-task" onClick={() => setCreateStatus(status)}>
                 <Plus size={15} /> Nova tarefa
               </button>
             </section>
