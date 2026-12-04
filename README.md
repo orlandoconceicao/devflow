@@ -6,7 +6,7 @@
 
 Plataforma SaaS multi-tenant criada para freelancers, agências e pequenas equipes planejarem projetos, organizarem tarefas, registrarem horas, acompanharem resultados financeiros e colaborarem com segurança.
 
-[Acessar o DevFlow](https://devflow-frontend-delta.vercel.app/) · [Explorar a API](https://devflow-backend-swart.vercel.app/) · [Ver o código-fonte](https://github.com/orlandoconceicao/devflow)
+[Acessar o DevFlow](https://devflow-frontend-delta.vercel.app/)
 
 </div>
 
